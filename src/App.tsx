@@ -36,11 +36,14 @@ import {
   Camera,
   Shield,
   Gift,
-  Ticket
+  Ticket,
+  Map as MapIcon,
+  Plus,
+  Minus
 } from 'lucide-react';
 
 // --- Types ---
-type Screen = 'splash' | 'login' | 'register' | 'home' | 'destination' | 'buses' | 'tracking' | 'booking' | 'payment' | 'tapgo' | 'success' | 'profile' | 'loading';
+type Screen = 'splash' | 'login' | 'register' | 'home' | 'destination' | 'buses' | 'tracking' | 'booking' | 'payment' | 'tapgo' | 'success' | 'profile' | 'liveMap' | 'loading';
 
 interface UserProfile {
   name: string;
@@ -149,6 +152,9 @@ export default function App() {
             {screen === 'login' && <LoginScreen onLogin={() => goTo('home')} onGoToRegister={() => goTo('register')} />}
             {screen === 'register' && <RegisterScreen onGoToLogin={() => goTo('login')} />}
             {screen === 'home' && userProfile && <HomeScreen name={userProfile.name} onNavigate={goTo} onSelectBus={(bus) => { setSelectedBus(bus); goTo('tracking'); }} />}
+            {screen === 'liveMap' && (
+              <LiveMapScreen onBack={() => setScreen('home')} />
+            )}
             {screen === 'destination' && <DestinationScreen onBack={() => goTo('home')} onSelect={() => goTo('buses')} />}
             {screen === 'buses' && <BusesScreen onBack={() => goTo('destination')} onSelectBus={(bus) => { setSelectedBus(bus); goTo('tracking'); }} />}
             {screen === 'tracking' && <TrackingScreen bus={selectedBus || BUSES[0]} onBack={() => goTo('home')} onBook={() => goTo('booking')} />}
@@ -169,6 +175,9 @@ export default function App() {
             onClick={() => goTo('home')}
           >
             <Home size={20} strokeWidth={screen === 'home' ? 2.5 : 2} />
+          </button>
+          <button className={`flex flex-col items-center gap-1 ${screen === 'liveMap' ? 'text-green-600' : 'text-slate-400'}`} onClick={() => goTo('liveMap')}>
+            <MapIcon size={20} />
           </button>
           <button className={`flex flex-col items-center gap-1 ${screen === 'destination' ? 'text-green-600' : 'text-slate-400'}`} onClick={() => goTo('destination')}>
             <Search size={20} />
@@ -205,6 +214,7 @@ function Navbar({ screen, goTo, userProfile }: { screen: Screen, goTo: (s: Scree
 
           <div className="hidden md:flex items-center gap-1">
             <NavButton active={screen === 'home'} onClick={() => goTo('home')} icon={<Home size={18} />} label="Dashboard" />
+            <NavButton active={screen === 'liveMap'} onClick={() => goTo('liveMap')} icon={<MapIcon size={18} />} label="Live Map" />
             <NavButton active={screen === 'destination' || screen === 'buses'} onClick={() => goTo('destination')} icon={<Search size={18} />} label="Find Bus" />
             <NavButton active={screen === 'tracking'} onClick={() => goTo('tracking')} icon={<Navigation size={18} />} label="Live Tracking" />
           </div>
@@ -522,11 +532,11 @@ function HomeScreen({ name, onNavigate, onSelectBus }: { name: string, onNavigat
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
         <QuickCard 
-          icon={<Navigation size={28} className="text-green-600" />} 
-          label="Live Tracking" 
-          sub="Find my bus location" 
-          onClick={() => onNavigate('tracking')} 
-          bg="bg-green-50"
+          icon={<MapIcon size={28} className="text-green-600" />} 
+          label="Live Network Map" 
+          sub="Fleet-wide view" 
+          onClick={() => onNavigate('liveMap')} 
+          bg="bg-green-600 !text-white"
           large
         />
         <QuickCard 
@@ -831,38 +841,288 @@ function DetailsBadge({ icon, label, urgent, success }: { icon: React.ReactNode,
   );
 }
 
+function LiveMapScreen({ onBack }: { onBack: () => void }) {
+  const [zoom, setZoom] = useState(1);
+  const zoomIn = () => setZoom(prev => Math.min(prev + 0.3, 3));
+  const zoomOut = () => setZoom(prev => Math.max(prev - 0.3, 0.5));
+
+  const routes = [
+    { id: 'R101', color: '#10b981', path: 'M 100 100 Q 250 150 400 300 T 700 450' },
+    { id: 'R202', color: '#3b82f6', path: 'M 700 100 Q 550 250 400 400 T 100 700' },
+    { id: 'R305', color: '#8b5cf6', path: 'M 0 400 L 800 400' }
+  ];
+
+  const buses = [
+    { id: 1, route: 'R101', x: [100, 400, 700], y: [100, 300, 450], duration: 15 },
+    { id: 2, route: 'R202', x: [700, 400, 100], y: [100, 400, 700], duration: 18 },
+    { id: 3, route: 'R305', x: [0, 400, 800], y: [400, 400, 400], duration: 12 },
+    { id: 4, route: 'R101', x: [700, 400, 100], y: [450, 300, 100], duration: 20 },
+  ];
+
+  return (
+    <div className="flex-1 flex flex-col h-full bg-white rounded-[40px] overflow-hidden shadow-2xl border border-slate-100 relative">
+      <div className="absolute top-6 left-6 z-30 flex items-center gap-4">
+        <button onClick={onBack} className="w-12 h-12 bg-white rounded-2xl flex items-center justify-center text-slate-900 shadow-xl hover:bg-slate-50 transition-all border border-slate-100">
+          <ChevronLeft size={24} strokeWidth={3} />
+        </button>
+        <div className="bg-white/90 backdrop-blur-md px-6 py-3 rounded-2xl shadow-xl border border-slate-100">
+          <h2 className="text-xl font-black font-display text-slate-900">Greenroot Live Map</h2>
+          <div className="flex items-center gap-2 mt-1">
+            <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
+            <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">7 Buses Live • 3 Routes Active</p>
+          </div>
+        </div>
+      </div>
+
+      <div className="flex-1 relative bg-slate-100 overflow-hidden">
+        <motion.div 
+          animate={{ scale: zoom }}
+          transition={{ type: 'spring', damping: 25, stiffness: 120 }}
+          className="absolute inset-0 origin-center"
+        >
+          <div className="absolute inset-0 bg-[#f8fafc]">
+            {/* Grid */}
+            <div className="absolute inset-0 opacity-10" style={{backgroundImage: 'radial-gradient(#000 1px, transparent 1px)', backgroundSize: '40px 40px'}}></div>
+            
+            {/* Roads & Routes */}
+            <svg className="absolute inset-0 w-full h-full">
+              {/* Background Roads */}
+              <path d="M 0 200 L 1200 200" fill="none" stroke="#fff" strokeWidth="80" />
+              <path d="M 400 0 L 400 1000" fill="none" stroke="#fff" strokeWidth="80" />
+              
+              {/* Active Route Glows */}
+              {routes.map(r => (
+                <path key={`glow-${r.id}`} d={r.path} fill="none" stroke={r.color} strokeWidth="12" strokeOpacity="0.1" />
+              ))}
+              
+              {/* Active Route Lines */}
+              {routes.map(r => (
+                <path key={`line-${r.id}`} d={r.path} fill="none" stroke={r.color} strokeWidth="4" strokeDasharray="12 12" />
+              ))}
+            </svg>
+
+            {/* Landmarks */}
+            <Landmark x={400} y={200} label="Central Hub" icon={<Home size={14} />} color="blue" />
+            <Landmark x={700} y={450} label="South Station" icon={<MapPin size={14} />} color="purple" />
+            <Landmark x={100} y={100} label="North Point" icon={<MapPin size={14} />} color="orange" />
+            <Landmark x={100} y={700} label="Industrial Park" icon={<MapPin size={14} />} color="slate" />
+
+            {/* Neighborhood Labels */}
+            <div className="absolute top-[10%] left-[50%] -translate-x-1/2 text-[40px] font-black font-display text-slate-200/40 uppercase tracking-[0.2em] pointer-events-none">DOWNTOWN</div>
+            <div className="absolute bottom-[20%] left-[15%] text-[40px] font-black font-display text-slate-200/40 uppercase tracking-[0.2em] pointer-events-none">WEST SIDE</div>
+
+            {/* Animated Buses */}
+            {buses.map(bus => (
+              <motion.div 
+                key={bus.id}
+                animate={{ x: bus.x, y: bus.y }}
+                transition={{ duration: bus.duration, repeat: Infinity, ease: 'linear' }}
+                className="absolute z-20"
+              >
+                <div className="relative group">
+                  <div 
+                    className="w-10 h-10 rounded-xl flex items-center justify-center text-white shadow-xl border-2 border-white transition-transform group-hover:scale-125"
+                    style={{ backgroundColor: routes.find(r => r.id === bus.route)?.color }}
+                  >
+                    <Bus size={20} />
+                  </div>
+                  <div className="absolute top-12 left-1/2 -translate-x-1/2 bg-white/95 backdrop-blur-sm px-2 py-1 rounded-lg shadow-lg border border-slate-100 whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity">
+                    <p className="text-[9px] font-black text-slate-900">{bus.route} - Active</p>
+                  </div>
+                </div>
+              </motion.div>
+            ))}
+          </div>
+        </motion.div>
+
+        {/* Zoom Controls */}
+        <div className="absolute right-8 bottom-8 flex flex-col gap-3 z-30">
+          <button onClick={zoomIn} className="w-14 h-14 bg-white rounded-2xl flex items-center justify-center text-slate-900 shadow-xl border border-slate-100 hover:bg-slate-50 active:scale-95 transition-all">
+            <Plus size={24} />
+          </button>
+          <button onClick={zoomOut} className="w-14 h-14 bg-white rounded-2xl flex items-center justify-center text-slate-900 shadow-xl border border-slate-100 hover:bg-slate-50 active:scale-95 transition-all">
+            <Minus size={24} />
+          </button>
+        </div>
+
+        {/* Stats Overlay */}
+        <div className="absolute left-8 bottom-8 z-30 hidden lg:block">
+          <div className="bg-white/90 backdrop-blur-md p-6 rounded-[30px] shadow-2xl border border-slate-100 max-w-xs">
+            <h3 className="text-sm font-black text-slate-900 uppercase tracking-tighter mb-4">Traffic Insights</h3>
+            <div className="space-y-4">
+              <StatRow label="Avg Wait" value="12m" color="green" />
+              <StatRow label="Fleet Utilization" value="84%" color="blue" />
+              <StatRow label="On-Time Rate" value="96.2%" color="purple" />
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Landmark({ x, y, label, icon, color }: { x: number, y: number, label: string, icon: React.ReactNode, color: string }) {
+  const colorMap: any = {
+    blue: 'bg-blue-50 text-blue-500',
+    purple: 'bg-purple-50 text-purple-500',
+    orange: 'bg-orange-50 text-orange-500',
+    slate: 'bg-slate-50 text-slate-500',
+  };
+
+  return (
+    <div className="absolute flex flex-col items-center" style={{ top: y, left: x }}>
+      <div className={`w-8 h-8 ${colorMap[color]} rounded-lg flex items-center justify-center shadow-sm mb-1`}>
+        {icon}
+      </div>
+      <span className="text-[9px] font-bold text-slate-400 font-display uppercase tracking-tighter whitespace-nowrap">{label}</span>
+    </div>
+  );
+}
+
+function StatRow({ label, value, color }: { label: string, value: string, color: string }) {
+  const colorMap: any = {
+    green: 'bg-green-500',
+    blue: 'bg-blue-500',
+    purple: 'bg-purple-500',
+  };
+
+  return (
+    <div className="flex items-center justify-between">
+      <div className="flex items-center gap-2">
+        <div className={`w-1.5 h-1.5 rounded-full ${colorMap[color]}`}></div>
+        <span className="text-xs font-bold text-slate-400">{label}</span>
+      </div>
+      <span className="text-xs font-black text-slate-900">{value}</span>
+    </div>
+  );
+}
+
 function TrackingScreen({ bus, onBack, onBook }: { bus: BusInfo, onBack: () => void, onBook: () => void }) {
+  const [zoom, setZoom] = useState(1);
+  const zoomIn = () => setZoom(prev => Math.min(prev + 0.2, 2.5));
+  const zoomOut = () => setZoom(prev => Math.max(prev - 0.2, 0.5));
+
   return (
     <div className="flex flex-col lg:flex-row h-full min-h-[600px] bg-white rounded-[40px] overflow-hidden shadow-2xl border border-slate-100">
-      <div className="flex-1 relative bg-slate-100">
-        {/* Mock Map */}
-        <div className="absolute inset-0 bg-[#E8EAED]">
-          <div className="absolute inset-0 opacity-20" style={{backgroundImage: 'radial-gradient(#000 1px, transparent 1px)', backgroundSize: '20px 20px'}}></div>
+      <div className="flex-1 relative bg-slate-100 overflow-hidden">
+        {/* Mock Map - Enhanced with many details and Zoom support */}
+        <motion.div 
+          animate={{ scale: zoom }}
+          transition={{ type: 'spring', damping: 25, stiffness: 120 }}
+          className="absolute inset-0 origin-center"
+        >
+          <div className="absolute inset-0 bg-[#f8fafc]">
+          {/* Grid Pattern */}
+          <div className="absolute inset-0 opacity-10" style={{backgroundImage: 'radial-gradient(#000 1px, transparent 1px)', backgroundSize: '30px 30px'}}></div>
           
+          {/* Detailed Road Network */}
           <svg className="absolute inset-0 w-full h-full">
-            <path d="M 0 300 Q 200 100 400 300 T 800 300" fill="none" stroke="#fff" strokeWidth="40" strokeLinecap="round" />
-            <path d="M 0 300 Q 200 100 400 300 T 800 300" fill="none" stroke="#CBD5E1" strokeWidth="2" strokeDasharray="10 10" />
+            {/* Main Highways */}
+            <path d="M -100 200 L 1200 200" fill="none" stroke="#fff" strokeWidth="60" strokeLinecap="round" />
+            <path d="M 400 -100 L 400 1000" fill="none" stroke="#fff" strokeWidth="60" strokeLinecap="round" />
+            <path d="M -100 600 L 1200 600" fill="none" stroke="#fff" strokeWidth="40" strokeLinecap="round" />
+            
+            {/* Street Lines */}
+            <path d="M -100 200 L 1200 200" fill="none" stroke="#e2e8f0" strokeWidth="2" strokeDasharray="12 12" />
+            <path d="M 400 -100 L 400 1000" fill="none" stroke="#e2e8f0" strokeWidth="2" strokeDasharray="12 12" />
+            
+            {/* Secondary Roads */}
+            <path d="M 200 200 Q 250 400 400 450 T 600 600" fill="none" stroke="#fff" strokeWidth="30" strokeLinecap="round" />
+            <path d="M 200 200 Q 250 400 400 450 T 600 600" fill="none" stroke="#cbd5e1" strokeWidth="1" strokeDasharray="8 8" />
+            
+            {/* Bus Path */}
+            <path d="M 100 100 Q 200 200 400 300 T 800 500" fill="none" stroke="#f1f5f9" strokeWidth="20" strokeLinecap="round" />
+            <path d="M 100 100 Q 200 200 400 300 T 800 500" fill="none" stroke="#10b981" strokeWidth="4" strokeDasharray="10 10" />
           </svg>
 
+          {/* Landmarks / POIs */}
+          <div className="absolute top-[15%] left-[25%] flex flex-col items-center">
+            <div className="w-8 h-8 bg-blue-50 rounded-lg flex items-center justify-center text-blue-500 shadow-sm mb-1">
+              <MapPin size={16} />
+            </div>
+            <span className="text-[9px] font-bold text-slate-400 uppercase tracking-tighter">City Center</span>
+          </div>
+
+          <div className="absolute top-[45%] left-[45%] flex flex-col items-center">
+            <div className="w-8 h-8 bg-red-50 rounded-lg flex items-center justify-center text-red-500 shadow-sm mb-1">
+              <MapPin size={16} />
+            </div>
+            <span className="text-[9px] font-bold text-slate-400 uppercase tracking-tighter">Hospital</span>
+          </div>
+
+          <div className="absolute bottom-[25%] right-[35%] flex flex-col items-center">
+            <div className="w-8 h-8 bg-purple-50 rounded-lg flex items-center justify-center text-purple-500 shadow-sm mb-1">
+              <MapPin size={16} />
+            </div>
+            <span className="text-[9px] font-bold text-slate-400 uppercase tracking-tighter">Park Mall</span>
+          </div>
+
+          {/* Bus Stops */}
+          {[
+            { top: '150px', left: '150px', label: 'Stop A' },
+            { top: '250px', left: '350px', label: 'Stop B' },
+            { top: '400px', left: '600px', label: 'Stop C' }
+          ].map((stop, i) => (
+            <div key={i} className="absolute z-10" style={{ top: stop.top, left: stop.left }}>
+              <div className="w-3 h-3 bg-white border-2 border-slate-300 rounded-full shadow-sm"></div>
+              <div className="absolute top-4 left-1/2 -translate-x-1/2 text-[8px] font-bold text-slate-400 whitespace-nowrap bg-white/80 px-1 rounded">{stop.label}</div>
+            </div>
+          ))}
+
+          {/* Secondary Moving Bus (Incoming) */}
           <motion.div 
-            animate={{ x: [100, 300, 500, 300, 100], y: [250, 150, 250, 350, 250] }}
-            transition={{ duration: 20, repeat: Infinity, ease: 'linear' }}
+            animate={{ x: [800, 400, 0], y: [600, 600, 600] }}
+            transition={{ duration: 25, repeat: Infinity, ease: 'linear' }}
             className="absolute z-20"
           >
-            <div className="relative">
-              <div className="absolute -inset-4 bg-green-500/20 rounded-full animate-ping"></div>
-              <div className="w-12 h-12 bg-green-600 rounded-2xl flex items-center justify-center text-white shadow-xl rotate-45 border-4 border-white">
-                <Bus size={24} className="-rotate-45" />
-              </div>
-              <div className="absolute top-14 left-1/2 -translate-x-1/2 bg-white px-3 py-1.5 rounded-xl shadow-lg border border-slate-100 whitespace-nowrap">
-                <div className="text-[10px] font-black text-slate-900 leading-none">R{bus.route} - {bus.name}</div>
-                <div className="text-[8px] font-bold text-green-600 uppercase tracking-tighter mt-1">Arriving in {bus.eta} mins</div>
+            <div className="relative group">
+              <div className="w-8 h-8 bg-slate-400 rounded-lg flex items-center justify-center text-white shadow-md opacity-60">
+                <Bus size={14} />
               </div>
             </div>
           </motion.div>
 
-          <div className="absolute top-10 left-10 w-4 h-4 bg-red-500 rounded-full border-4 border-white shadow-lg"></div>
-          <div className="absolute bottom-10 right-10 w-4 h-4 bg-blue-500 rounded-full border-4 border-white shadow-lg"></div>
+          {/* Active Bus (User Tracking) */}
+          <motion.div 
+            animate={{ x: [100, 300, 500, 700], y: [100, 220, 350, 450] }}
+            transition={{ duration: 15, repeat: Infinity, ease: 'linear' }}
+            className="absolute z-20"
+          >
+            <div className="relative">
+              <div className="absolute -inset-4 bg-green-500/20 rounded-full animate-ping"></div>
+              <div className="w-14 h-14 bg-green-600 rounded-3xl flex items-center justify-center text-white shadow-2xl border-4 border-white">
+                <Bus size={28} />
+              </div>
+              <div className="absolute top-16 left-1/2 -translate-x-1/2 bg-white px-3 py-2 rounded-2xl shadow-xl border border-slate-100 whitespace-nowrap">
+                <div className="text-[10px] font-black text-slate-900 leading-none">R{bus.route} - {bus.name}</div>
+                <div className="flex items-center gap-1 mt-1">
+                  <div className="w-1 h-1 bg-green-500 rounded-full animate-pulse"></div>
+                  <div className="text-[8px] font-bold text-green-600 uppercase tracking-tighter">Live • Arriving {bus.eta}m</div>
+                </div>
+              </div>
+            </div>
+          </motion.div>
+
+          {/* Marker Labels (Neighborhoods) */}
+          <div className="absolute top-[80%] left-[10%] text-[24px] font-black font-display text-slate-200/50 pointer-events-none uppercase tracking-widest leading-none">KGL WEST</div>
+          <div className="absolute top-[20%] right-[10%] text-[24px] font-black font-display text-slate-200/50 pointer-events-none uppercase tracking-widest leading-none">DWTN DISTRICT</div>
+        </div>
+        </motion.div>
+
+        {/* Floating Controls */}
+        <div className="absolute right-6 bottom-32 flex flex-col gap-3 z-30">
+          <button 
+            onClick={zoomIn}
+            className="w-12 h-12 bg-white rounded-2xl flex items-center justify-center text-slate-900 shadow-xl hover:bg-slate-50 transition-all active:scale-95 border border-slate-100"
+          >
+            <Plus size={20} />
+          </button>
+          <button 
+            onClick={zoomOut}
+            className="w-12 h-12 bg-white rounded-2xl flex items-center justify-center text-slate-900 shadow-xl hover:bg-slate-50 transition-all active:scale-95 border border-slate-100"
+          >
+            <Minus size={20} />
+          </button>
         </div>
 
         <button onClick={onBack} className="absolute top-6 left-6 w-12 h-12 bg-white rounded-2xl flex items-center justify-center text-slate-900 shadow-xl hover:bg-slate-50 transition-all z-30">
